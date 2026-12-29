@@ -1,0 +1,20 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+data/*.db
+data/*.db-*
+data/bm25_params.json
+evals/results.json
+.pytest_cache/
+*.html
+data/nltk_data/
+data/rendered_docs/
+data/debug/
+logs/
+.DS_Store
+data/*.bak*
+ui/assets/.avatars/
+
+# Local-only docs (not committed)
+docs/DEMO_SCRIPT.md

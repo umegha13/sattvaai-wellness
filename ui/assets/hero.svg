@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 220" preserveAspectRatio="xMaxYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FBF6EF"/><stop offset=".5" stop-color="#FCEFE4"/><stop offset="1" stop-color="#FBE3D3"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="220" fill="url(#sky)"/>
+  <!-- sun -->
+  <circle cx="1010" cy="78" r="46" fill="#F6C59B"/>
+  <circle cx="1010" cy="78" r="64" fill="#F6C59B" opacity=".25"/>
+  <!-- hills (right side only, fading into the page on the left) -->
+  <path d="M640 220 C720 170 800 150 900 168 S1080 140 1200 150 V220Z" fill="#CFE5DA"/>
+  <path d="M700 220 C790 190 880 182 960 192 S1110 176 1200 184 V220Z" fill="#94C6B3"/>
+  <path d="M760 220 C860 206 960 204 1060 210 S1160 206 1200 206 V220Z" fill="#3E9A86"/>
+  <!-- tree-pose figure -->
+  <g transform="translate(880 0)" fill="#2F4A47">
+    <circle cx="0" cy="58" r="11"/>
+    <path d="M-9 74 h18 l4 52 h-26z" fill="#2F7D6D"/>
+    <path d="M-2 124 l-3 76 h-8 l2 -76z"/>
+    <path d="M6 124 c14 10 22 22 6 32 l-6 -6 c8 -6 2 -12 -6 -18z"/>
+    <path d="M-7 78 c-14 -16 -16 -34 -6 -50 l6 4 c-7 12 -5 26 6 40z"/>
+    <path d="M7 78 c14 -16 16 -34 6 -50 l-6 4 c7 12 5 26 -6 40z"/>
+  </g>
+  <!-- leaves -->
+  <g transform="translate(1110 206)">
+    <path d="M0 0 c-4 -34 8 -58 30 -70 c0 30 -10 54 -30 70z" fill="#3E9A86"/>
+    <path d="M0 0 c-10 -22 -26 -34 -44 -36 c4 20 18 32 44 36z" fill="#7FBBA6"/>
+  </g>
+  <g transform="translate(790 208) scale(.7)">
+    <path d="M0 0 c-4 -34 8 -58 30 -70 c0 30 -10 54 -30 70z" fill="#7FBBA6"/>
+    <path d="M0 0 c-10 -22 -26 -34 -44 -36 c4 20 18 32 44 36z" fill="#3E9A86"/>
+  </g>
+</svg>

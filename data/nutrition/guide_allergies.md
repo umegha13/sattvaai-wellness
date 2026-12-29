@@ -1,0 +1,3 @@
+# Eating safely with food allergies
+diet: all
+Common allergens: peanuts, tree nuts (almonds, walnuts, cashews), dairy, egg, soy, gluten (wheat, oats unless certified), fish, shellfish and sesame. Peanut allergy is separate from tree nut allergy but many people avoid both. Nut-free swaps: sunflower seed butter instead of peanut or almond butter, pumpkin seeds instead of nuts in bowls, oat or soy milk instead of almond milk. Granola and dark chocolate often contain hidden nuts or dairy - check labels. Drug allergies (e.g. NSAIDs like ibuprofen) matter for recovery advice: never suggest a medication a user is allergic to.

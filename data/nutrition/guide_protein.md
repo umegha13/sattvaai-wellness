@@ -1,0 +1,3 @@
+# Protein needs for active people
+diet: omnivore, vegetarian, vegan
+Most active adults do well with 1.4-2.0 g of protein per kg of body weight per day. Strength athletes aiming to build muscle sit at the top of that range; endurance athletes around 1.4-1.6 g/kg. Spread protein over 3-5 meals of 20-40 g each - muscle protein synthesis responds better to evenly distributed doses than to one large serving. Good sources: chicken, fish, eggs, Greek yogurt, cottage cheese, tofu, tempeh, seitan, lentils, edamame and protein powders. Plant eaters can reach targets by combining legumes with grains and using soy foods or pea protein.

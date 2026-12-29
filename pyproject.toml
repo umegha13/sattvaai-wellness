@@ -1,0 +1,40 @@
+[project]
+name = "sattvaai-wellness"
+version = "0.1.0"
+description = "SattvaAI: multi-agent health, wellness and nutrition demo (LangGraph + MCP + Pinecone + Neo4j + Mem0)"
+requires-python = ">=3.11"
+dependencies = [
+  "langgraph>=0.6",
+  "langgraph-checkpoint-sqlite>=2.0",
+  "langchain-core>=0.3",
+  "langchain-openai>=0.3",
+  "langchain-mcp-adapters>=0.1",
+  "mcp>=1.9",
+  "langchain-neo4j>=0.4",
+  "neo4j>=5.20",
+  "pinecone>=6.0",
+  "pinecone-text>=0.10",
+  "mem0ai>=0.1.100",
+  "langsmith>=0.3.13",
+  "streamlit>=1.40",
+  "pyvis>=0.3.2",
+  "pandas>=2.2",
+  "python-dotenv>=1.0",
+  "pydantic>=2.7",
+  "aiosqlite>=0.20",
+  "ollama>=0.6.5",
+  "langchain-mistralai>=1.2.1",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.24"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["live: needs OpenAI / Pinecone / Neo4j / LangSmith credentials"]
+addopts = "-m 'not live'"
+
+[tool.uv]
+package = false
