@@ -112,6 +112,9 @@ def test_standard_portions_convert_counts_to_grams():
     assert Item.model_validate({"food": "whole wheat bread", "count": 2, "unit": "slices"}).grams == 64
     assert Item.model_validate({"food": "olive oil", "count": 1, "unit": "tablespoon"}).grams == 14
     assert Item.model_validate({"food": "garlic", "count": 2, "unit": "cloves"}).grams == 6
+    # generic count words (what the vision model tends to say) mean the default portion
+    assert Item.model_validate({"food": "egg", "count": 2, "unit": "whole"}).grams == 100
+    assert Item.model_validate({"food": "egg", "count": 1, "unit": "large"}).grams == 50
     r = calc([{"food": "egg", "count": 2}, {"food": "whole wheat bread", "count": 1, "unit": "slice"}])
     assert 200 < r["totals"]["kcal"] < 240 and not r["unknown_foods"]
 
@@ -142,3 +145,13 @@ def test_submit_meal_plan_checks_recipes_without_the_daily_target(seeded):
     assert not submit("tofu firm", "day_plan")["accepted"]      # ...but as a day it misses 2100 kcal
     assert not submit("chicken breast", "recipe")["accepted"]   # priya is vegetarian
 
+
+
+def test_photo_items_fall_back_to_grams_for_odd_units():
+    from app.nutrition import Item
+    from app.vision import PhotoItem, _grams
+
+    assert Item.model_validate({"food": "egg", "count": 2, "unit": "fried egg"}).grams == 100
+    assert _grams(PhotoItem(food="egg", grams=90, count=2, unit="scoop"), "egg") == 90  # bad unit -> grams
+    assert _grams(PhotoItem(food="egg", grams=90, count=2), "egg") == 100  # count converts
+    assert _grams(PhotoItem(food="chicken breast", grams=150), "chicken breast") == 150

@@ -6,6 +6,7 @@ must approve before the MCP call is made.
 from __future__ import annotations
 
 import sys
+from datetime import datetime
 from typing import Any
 
 from langchain_core.tools import BaseTool, StructuredTool
@@ -48,6 +49,13 @@ def _details(name: str, args: dict[str, Any]) -> dict[str, Any]:
 
 def with_confirmation(t: BaseTool) -> BaseTool:
     async def _run(**kwargs):
+        if t.name == "book_session":  # don't ask the user to approve a session that can't be booked
+            s = _details(t.name, kwargs)
+            if not s:
+                return (f"ERROR: session {kwargs.get('session_id')} does not exist. Call list_classes and "
+                        "use a session_id from its results. Never guess one.")
+            if s["starts_at"] < datetime.now().isoformat(timespec="minutes"):
+                return f"ERROR: session {s['session_id']} has already started. Pick an upcoming session."
         decision = interrupt({"action": t.name, "args": kwargs, "details": _details(t.name, kwargs)})
         if not (isinstance(decision, dict) and decision.get("approved")):
             return (f"NOT DONE: the user chose 'Not now' for {t.name}. This was their choice, not an error. "

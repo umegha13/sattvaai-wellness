@@ -151,7 +151,9 @@ async def test_each_agent_answers_once_per_message(monkeypatch, seeded):
     """coach -> workout is a real hand-off; routing back to coach ends the turn instead of repeating."""
     monkeypatch.setattr(G, "memory", lambda: NullMemory())
     script = {"Safety": G.Safety(verdict="ok", reason="t"),
-              "Route": [G.Route(next=r, reason="t") for r in ["coach", "workout", "coach", "workout"]],
+              "Route": [G.Route(next=r, reason="t", user_words=w) for r, w in [
+                  ("coach", None), ("workout", "give me a safe leg workout"),
+                  ("coach", "knee hurts"), ("workout", "give me a safe leg workout")]],
               "ConstraintUpdate": G.ConstraintUpdate()}
     monkeypatch.setattr(G, "router_model", lambda: FakeRouter(script))
     calls: list[str] = []
@@ -171,3 +173,27 @@ def test_cypher_prompt_only_expects_schema_and_question():
     assert set(p.input_variables) == {"schema", "question"}
     text = p.format(schema="(introspected)", question="what aggravates knee pain?")
     assert "(:Exercise {name, level, description})" in text and "knee pain?" in text
+
+
+async def test_agent_offer_does_not_pull_in_another_agent(monkeypatch, seeded):
+    """The coach offering a workout plan is not the user asking for one: the turn ends after the coach."""
+    monkeypatch.setattr(G, "memory", lambda: NullMemory())
+    script = {"Safety": G.Safety(verdict="ok", reason="t"),
+              "Route": [G.Route(next="coach", reason="t"),
+                        G.Route(next="workout", reason="user may want a plan", user_words="a safe workout plan")],
+              "ConstraintUpdate": G.ConstraintUpdate()}
+    monkeypatch.setattr(G, "router_model", lambda: FakeRouter(script))
+    calls: list[str] = []
+    graph = await G.build_graph(InMemorySaver(), {n: _named_agent(n, calls) for n in G.AGENTS})
+    out = await graph.ainvoke({"messages": [HumanMessage("My knee hurts when I squat. What should I avoid?")],
+                               "user_id": "marcus"}, G.run_config("marcus", "t-offer"))
+    assert calls == ["coach"]
+    assert [e["next"] for e in out["trace"] if e["type"] == "route"] == ["coach", "FINISH"]
+
+
+async def test_unknown_session_is_rejected_without_an_approval_card(graph_factory):
+    graph = await graph_factory(99999, ["booking", "FINISH"])
+    config = G.run_config("priya", "t-unknown")
+    state, pending = await _start(graph, config)
+    assert not pending, "no approval card for a session that doesn't exist"
+    assert db.my_bookings("priya") == []

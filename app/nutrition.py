@@ -88,6 +88,8 @@ def normalise_allergies(allergies: list[str]) -> set[str]:
 
 # ---- standard portions: "2 eggs", "1 slice whole wheat bread" -> grams, in code (LLMs guess grams badly)
 UNIT_ALIASES = {"tablespoon": "tbsp", "teaspoon": "tsp"}
+# Words that just mean "one of the item" -> the food's default portion ("2 whole eggs", "1 medium apple").
+GENERIC_UNITS = {"whole", "piece", "pc", "each", "item", "serving", "large", "medium", "small", "count"}
 
 
 @lru_cache
@@ -112,10 +114,12 @@ def portion_grams(food: str, count: float, unit: str | None = None) -> float:
     if not table:
         raise ValueError(f"No standard portion for {food!r}. Give grams instead.")
     u = _norm_unit(unit or "")
-    if not u or (f and u in f.food):  # no unit, or the food's own name ("2 eggs"): default portion
+    if not u or (f and (u in f.food or f.food in u)):  # no unit, or the food's name ("2 eggs", "fried egg")
         u = next(iter(table))
     elif u not in table:
         u = u.removesuffix("s")  # "slices" -> "slice"
+    if u not in table and u in GENERIC_UNITS:
+        u = next(iter(table))
     if u not in table:
         raise ValueError(f"Unknown unit {unit!r} for {food!r}. Use one of {list(table)} or give grams.")
     return round(count * table[u], 1)

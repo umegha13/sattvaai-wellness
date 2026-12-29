@@ -84,6 +84,8 @@ def test_embeddinggemma_dims_and_normalisation():
     ("What rehab exercises help knee pain?", None),
     ("Which foods contain tree nuts?", None),
     ("My knee hurts when I run", {"current_injuries": ["knee pain"]}),
+    ("I really hate evening workouts, mornings suit me much better", None),  # not a food dislike
+    ("I sprained my ankle yesterday", {"current_injuries": ["ankle sprain"]}),
 ])
 async def test_questions_about_a_condition_do_not_change_the_profile(monkeypatch, text, expected):
     from app import graph, llm

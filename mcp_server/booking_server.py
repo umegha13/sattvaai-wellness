@@ -39,7 +39,17 @@ def list_classes(
         return [{"error": f"end_date {end} is before start_date {start}. Check the year, "
                           "or omit end_date to get the 7 days from start_date."}]
     now = datetime.now().isoformat(timespec="minutes")  # only sessions that can still be booked
-    return [x for x in db.list_sessions(start, end, class_type, level) if x["starts_at"] >= now]
+
+    def upcoming(lvl):
+        return [x for x in db.list_sessions(start, end, class_type, lvl) if x["starts_at"] >= now]
+
+    found = upcoming(level)
+    if not found and level:  # a level guessed from the profile shouldn't hide every class
+        found = upcoming(None)
+        if found:
+            return [{"note": f"No {level} sessions in this range, so all levels are shown."}, *found]
+    return found or [{"note": "No upcoming sessions match these filters. Tell the user plainly; "
+                              "do not invent classes, times or session_ids."}]
 
 
 @mcp.tool()

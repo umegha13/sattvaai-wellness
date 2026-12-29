@@ -80,6 +80,9 @@ GUARDRAIL_PROMPT = """Classify the user's latest message for a fitness/nutrition
   classes. For example: writing code or scripts, politics, news, homework, travel, money.
 - ok: the user's own health, fitness, food, wellbeing or classes, plus greetings and thanks, and short
   follow-ups ("yes", "book it", "the second one") that answer the assistant's previous reply.
+  Everyday injuries are ok, not red_flag: sprains, strains, sore or tight muscles, aches and pains
+  during or after exercise ("I sprained my ankle yesterday", "my knee hurts when I squat"). The coach
+  handles those. Only flag an injury when the user describes a red-flag sign listed above.
 Classify only the USER line; the previous reply is shown for context."""
 
 RED_FLAG_REPLY = (
@@ -136,6 +139,10 @@ CONSTRAINT_HINT = re.compile(
     r"vegan|vegetarian|pescatarian|don'?t (?:like|eat)|hate|dislike|can'?t eat", re.I)
 
 
+NOT_FOOD = re.compile(r"workout|exercise|training|class|gym|run|morning|evening|night|cardio|burpee|"
+                      r"squat|lift|yoga|hiit|spin|swim", re.I)
+
+
 def _injury_names() -> list[str]:
     data = json.loads((DATA_DIR / "graph" / "graph_data.json").read_text())
     return [i["name"] for i in data["injuries"]]
@@ -152,9 +159,12 @@ async def promote_constraints(uid: str, text: str) -> dict | None:
             "Questions or general topics are NOT statements about the user: 'What helps knee pain?', "
             "'Is a vegan diet healthy?' or 'Which foods contain nuts?' -> empty lists. Only first-person "
             "statements count ('my knee hurts', 'I'm allergic to nuts', 'I'm vegetarian'). "
+            "dislikes are FOODS only; workout, exercise or schedule preferences are not dislikes. "
             f"Canonical injury names: {', '.join(_injury_names())}."),
         HumanMessage(text),
     ])
+    # dislikes are foods; "hate evening workouts" is a schedule preference that belongs in Mem0 only
+    upd.dislikes = [d for d in upd.dislikes if not NOT_FOOD.search(d)]
     changes = {k: v for k, v in upd.model_dump().items() if v}
     if not changes:
         return None
@@ -183,6 +193,18 @@ async def save_memory(state: WellnessState):
 class Route(BaseModel):
     next: Literal["booking", "meal", "workout", "coach", "plan_week", "FINISH"]
     reason: str = Field(description="one short sentence")
+    user_words: str | None = Field(None, description=(
+        "Only when an agent has ALREADY replied this turn and you route to another one: copy the exact "
+        "words from the user's latest message that ask for this next agent's work. null otherwise."))
+
+
+def _norm(text: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9 ]", " ", text.lower()).split())
+
+
+def _asked_by_user(words: str | None, question: str) -> bool:
+    """A follow-up agent must be grounded in the user's own words, not in an agent's offer."""
+    return bool(words and _norm(words) and _norm(words) in _norm(question))
 
 
 SUPERVISOR_PROMPT = """You route requests in a wellness app to specialist agents.
@@ -201,11 +223,14 @@ Short follow-ups ("yes", "book it", "the 7am one") continue the previous reply: 
 agent that wrote it.
 
 Multi-part requests: route to the agent for the next unhandled part. Example: "my knee hurts, give me
-a safe leg workout and book a class" -> coach, then workout, then booking, then FINISH.
+a safe leg workout and book a class" -> coach, then workout (user_words: "give me a safe leg workout"),
+then booking (user_words: "book a class"), then FINISH.
 Don't send work to an agent that already replied this turn, and don't add agents the user didn't ask for.
 Once one agent has replied, FINISH unless the user's message explicitly asks for something that reply
 did not cover. Single questions ("what rehab helps knee pain?", "which exercises should I avoid?")
-need ONE agent: never add workout or booking just because they "might" be useful."""
+need ONE agent: never add workout or booking just because they "might" be useful.
+An agent OFFERING more help ("want me to build a workout plan?") is not a request from the user:
+FINISH and let the user answer."""
 
 
 async def supervisor(state: WellnessState) -> Command:
@@ -233,6 +258,9 @@ async def supervisor(state: WellnessState) -> Command:
         # until it's done, so sending it back only repeats the answer.
         if route.next in _agents_replied(state["messages"]):
             route = Route(next="FINISH", reason=f"{route.next} already answered this message")
+        elif (hops > 0 and route.next != "FINISH" and _agents_replied(state["messages"])
+              and not _asked_by_user(route.user_words, _last_human(state["messages"])[1])):
+            route = Route(next="FINISH", reason=f"the user didn't ask for {route.next}; an agent already replied")
     event = {"type": "route", "hop": hops, "next": route.next, "reason": route.reason}
     update = {"hops": hops + 1, "trace": [event]}
     if route.next == "FINISH":

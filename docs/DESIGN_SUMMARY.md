@@ -272,8 +272,88 @@ Seeing both side by side is the core Neo4j lesson.
 - **Pinecone `wellness-knowledge`:** recipes and nutrition guides.
   - Metadata: `diet[]`, `meal_type`, `allergens[]`, `calories`.
   - Embedded locally with `embeddinggemma` (768 dimensions) plus BM25 sparse vectors.
-- **Neo4j:** 52 exercises, 17 muscles, 8 body regions, 9 injuries, 13 equipment types, 8 class types.
-  - Relationships: `TARGETS`, `PART_OF`, `AFFECTS`, `REQUIRES`, `AGGRAVATES`, `SAFE_FOR`, `ALTERNATIVE_TO`, `REHAB_FOR`, `FEATURES`.
+- **Neo4j:** the exercise knowledge graph: 107 nodes and 382 relationships. The schema is below.
+
+### Neo4j graph schema
+
+The graph is curated rather than extracted. `scripts/seed_neo4j.py` loads `data/graph/graph_data.json`, so the graph is identical on every run.
+
+```
+                        ┌──────────────┐
+                        │  ClassType   │
+                        └──────┬───────┘
+                               │ FEATURES
+                               ▼
+  ┌───────────┐  REQUIRES  ┌──────────────┐  TARGETS   ┌──────────┐  PART_OF  ┌──────────────┐
+  │ Equipment │◄───────────│   Exercise   │───────────►│  Muscle  │──────────►│  BodyRegion  │
+  └───────────┘            └──┬────────┬──┘            └──────────┘           └──────▲───────┘
+                              │   ▲    │                                             │
+               ALTERNATIVE_TO └───┘    │ AGGRAVATES                                  │
+             (Exercise ↔ Exercise)     │ SAFE_FOR                                    │
+                                       │ REHAB_FOR                                   │
+                                       ▼                                             │
+                                 ┌──────────┐                AFFECTS                 │
+                                 │  Injury  │────────────────────────────────────────┘
+                                 └──────────┘
+```
+
+**Node labels.** Every node also has the label `:Entity`, which carries `name`, `description` and a 768-dimension `embedding`. These feed the vector index.
+
+| Label | Count | Properties | Examples |
+|---|---:|---|---|
+| `Exercise` | 52 | `name`, `level`, `description` | back squat, box squat, hip thrust, bird dog |
+| `Muscle` | 17 | `name`, `description` | quadriceps, glutes, hamstrings, core |
+| `BodyRegion` | 8 | `name`, `description` | legs, back, hips, shoulders, feet, core |
+| `Injury` | 9 | `name`, `description` | knee pain, acl injury, lower back pain, ankle sprain |
+| `Equipment` | 13 | `name`, `description` | bodyweight, barbell, dumbbells, box, resistance band, pool |
+| `ClassType` | 8 | `name`, `description` | strength, yoga, pilates, hiit, aqua |
+
+**Relationships.** None of them carry properties.
+
+| Relationship | From → To | Count | Meaning |
+|---|---|---:|---|
+| `TARGETS` | Exercise → Muscle | 120 | the muscles an exercise works |
+| `PART_OF` | Muscle → BodyRegion | 17 | where a muscle sits |
+| `REQUIRES` | Exercise → Equipment | 57 | the equipment needed (`bodyweight` is its own node) |
+| `AGGRAVATES` | Exercise → Injury | 46 | risky with that injury: excluded from plans |
+| `SAFE_FOR` | Exercise → Injury | 51 | generally tolerated with that injury |
+| `REHAB_FOR` | Exercise → Injury | 15 | commonly used in rehab for that injury |
+| `ALTERNATIVE_TO` | Exercise → Exercise | 32 | similar movement pattern (treated as undirected) |
+| `AFFECTS` | Injury → BodyRegion | 9 | the region an injury involves |
+| `FEATURES` | ClassType → Exercise | 35 | exercises a studio class includes |
+| **Total** | | **382** | |
+
+**Indexes and constraints**
+
+| Name | Type | On | Used for |
+|---|---|---|---|
+| `entity_embedding` | vector (768-d, cosine) | `:Entity(embedding)` | `find_graph_entities`: maps loose wording ("my knee hurts") to graph nodes |
+| `exercise_name`, `injury_name`, `muscle_name`, `equipment_name`, `bodyregion_name`, `classtype_name` | uniqueness constraint and range index | `name` on each label | exact lookups and idempotent seeding (`MERGE`) |
+
+All names are lowercase (`'knee pain'`, `'acl injury'`). The same text-only schema, `SCHEMA_HINT` in `app/graph_store.py`, is given to the LLM when it writes Cypher.
+
+**How the agents use it**
+
+| Question | Path through the graph | Who runs it |
+|---|---|---|
+| "What should I avoid with knee pain?" | `(Exercise)-[:AGGRAVATES]->(Injury)`, then `ALTERNATIVE_TO` for swaps | Coach: LLM-written Cypher (`ask_knowledge_graph`) |
+| "Safe leg exercises for my knee with my equipment" | `TARGETS→Muscle→PART_OF→BodyRegion`, minus `AGGRAVATES`, filtered by `REQUIRES` and level, ranked by `SAFE_FOR` | Workout: fixed Cypher (`safe_exercises`) |
+| "Rehab for an ankle sprain" | `(Exercise)-[:REHAB_FOR]->(Injury)` | Coach: fixed Cypher (`rehab_exercises`) |
+| "Which class suits my injury?" | `(ClassType)-[:FEATURES]->(Exercise)-[:AGGRAVATES]->(Injury)`: a class with no risky exercises is suitable | Workout: fixed Cypher (`classes_for_injuries`) |
+
+**Viewing it in Neo4j Aura.** In the Query tab:
+
+```cypher
+// the schema as a diagram
+CALL db.schema.visualization()
+
+// the full graph (107 nodes, 382 relationships)
+MATCH (n) OPTIONAL MATCH (n)-[r]->(m) RETURN n, r, m
+
+// one multi-hop answer: what aggravates knee pain, and the safer alternatives
+MATCH p = (:Injury {name: "knee pain"})<-[:AGGRAVATES]-(:Exercise)-[:ALTERNATIVE_TO]-(:Exercise)
+RETURN p LIMIT 25
+```
 
 ## 8. Prompt design
 
